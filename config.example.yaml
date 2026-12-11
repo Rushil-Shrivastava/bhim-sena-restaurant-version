@@ -1,0 +1,44 @@
+# Copy to config.yaml (git-ignored) and edit. CLI flags override anything here.
+
+google_url: https://share.google/bIoSlE3uVu1tCRjAK      # Naru Noodle Bar (→ AirMenus)
+# google_url: https://share.google/kAhtPucRfhU3sjr9R    # Katana (→ AirMenus)
+
+date: 2026-12-19              # also: saturday | "19 Dec" | tomorrow
+times: ["20:30", "18:30"]     # best first; "9:30 PM" style works too
+party_size: 6
+seating: [table]              # optional keywords in preference order: table | bar | community ...
+flexible_times: false         # true = if all preferred times are gone, take the nearest other slot
+
+guest_info:
+  name: Your Full Name        # Naru/Katana reject initials
+  phone: "+91 98XXXXXXXX"
+  email: you@example.com
+  special_requests: ""        # e.g. "Counter seating, birthday"
+  extra_names: []             # big groups: full names for the 2nd, 3rd… booking, e.g. ["Asha Rao"]
+
+# Big groups. A party that doesn't fit one booking is split into several at the same time,
+# each held at the payment screen in its own tab until all are secured.
+split: auto                   # auto | allow (also split if single tables are sold out) | never
+max_bookings: 3
+# party_split: [4, 2]         # choose the sizes yourself (needed for generic sites)
+
+# How the bot gets the OTP (AirMenus sends it on WhatsApp unless switched to SMS).
+otp:
+  sources: [terminal]         # + imessage (Mac Messages w/ iPhone SMS forwarding) | webhook (phone SMS forwarder)
+  channel: auto               # auto = SMS when imessage/webhook is on | sms | whatsapp
+  webhook_port: 8766
+  # webhook_token: ...        # default: random, stored in ~/.reservation-maker/otp_token
+
+# When to fire:
+#   omit           → start now
+#   auto           → wait for the drop the restaurant announces (Naru: "every Monday at 8 PM")
+#   "2026-12-14 20:00" or "monday 8pm" (IST)
+drop_time: auto
+
+rounds: 5                     # retry rounds across all options
+watch_minutes: 0              # after selling out, keep checking for cancellations this long
+dry_run: false                # rehearsal: fill everything, stop before SEND OTP / PROCEED
+no_proceed: false             # true = stop at filled checkout instead of opening the payment screen
+auto_confirm_free: false      # generic sites only: click the final confirm if no payment/OTP is needed
+
+# profile_dir: ~/.reservation-maker/chrome-profile

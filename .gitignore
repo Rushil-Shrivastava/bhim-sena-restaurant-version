@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+config.yaml
+debug_screenshots/
+reservation.log
+.playwright-mcp/
+.pytest_cache/
+.DS_Store

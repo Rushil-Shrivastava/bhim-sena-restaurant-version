@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reservation agent</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --bg: #f6f5f2; --card: #fff; --ink: #1b1b1f; --muted: #6b6b75; --line: #e6e4df;
+    --accent: #c8402c; --accent-ink: #fff; --ok: #1f7a4d; --warn: #9a6200; --err: #b3261e; --step: #2156a5;
+    --radius: 12px; --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #131316; --card: #1c1c21; --ink: #ececf1; --muted: #9a9aa6; --line: #2c2c33;
+            --ok: #5cc28f; --warn: #e0a84a; --err: #ff7b72; --step: #7aa7ff; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; }
+  header { display: flex; align-items: center; gap: 12px; padding: 14px 24px; border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 16px; margin: 0; font-weight: 650; letter-spacing: -.01em; }
+  .pill { font-size: 12px; padding: 3px 10px; border-radius: 99px; background: var(--line); color: var(--muted); }
+  .pill.live { background: color-mix(in srgb, var(--step) 18%, transparent); color: var(--step); }
+  .pill.good { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
+  .pill.bad { background: color-mix(in srgb, var(--err) 18%, transparent); color: var(--err); }
+  main { display: grid; grid-template-columns: minmax(320px, 420px) 1fr; gap: 20px; padding: 20px 24px; max-width: 1400px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; }
+  .card h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 12px; font-weight: 600; }
+  .stack > * + * { margin-top: 16px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; }
+  input, select, textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px;
+         background: var(--bg); color: var(--ink); font: inherit; }
+  input:focus, select:focus, textarea:focus { outline: 2px solid color-mix(in srgb, var(--accent) 40%, transparent); border-color: transparent; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .check { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; color: var(--ink); }
+  .check input { width: auto; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .otp-row { display: flex; gap: 8px; margin: 0 0 10px; }
+  .otp-row input { font: 600 20px/1 var(--mono); letter-spacing: .3em; max-width: 180px; }
+  .actions { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+  button { font: inherit; font-weight: 600; border-radius: 8px; padding: 9px 14px; border: 1px solid var(--line);
+           background: var(--card); color: var(--ink); cursor: pointer; }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  details summary { cursor: pointer; color: var(--muted); font-size: 13px; margin-top: 14px; }
+  .handoff { display: none; border: 2px solid var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--card)); }
+  .handoff.on { display: block; animation: pulse 1.6s ease-in-out 3; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 25%, transparent); } }
+  .handoff p { margin: 0 0 12px; font-size: 15px; font-weight: 550; }
+  .countdown { font: 600 40px/1 var(--mono); letter-spacing: -.02em; }
+  .countdown small { display: block; font: 12px/1.4 inherit; color: var(--muted); margin-top: 6px; font-family: inherit; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { font-size: 12px; padding: 3px 9px; border-radius: 99px; border: 1px solid var(--line); }
+  .kv { display: grid; grid-template-columns: 110px 1fr; gap: 4px 12px; font-size: 13px; }
+  .kv dt { color: var(--muted); } .kv dd { margin: 0; overflow-wrap: anywhere; }
+  ul.msgs { margin: 8px 0 0; padding-left: 18px; font-size: 13px; } ul.msgs li.w { color: var(--warn); }
+  #log { font: 12px/1.55 var(--mono); height: 420px; overflow: auto; background: var(--bg); border-radius: 8px; padding: 10px; border: 1px solid var(--line); }
+  #log div { white-space: pre-wrap; } #log .t { color: var(--muted); }
+  .l-ok { color: var(--ok); } .l-warn { color: var(--warn); } .l-error { color: var(--err); }
+  .l-step { color: var(--step); } .l-alert { color: var(--accent); font-weight: 700; } .l-debug { color: var(--muted); }
+  .result { font-size: 15px; font-weight: 600; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Reservation agent</h1>
+  <span class="pill" id="status">idle</span>
+</header>
+
+<main>
+  <section class="card">
+    <h2>Booking</h2>
+    <form id="f" autocomplete="on">
+      <label for="google_url">Google Maps / share link or booking URL</label>
+      <input id="google_url" name="google_url" placeholder="https://share.google/…" required>
+
+      <div class="row">
+        <div><label for="date">Date</label><input id="date" name="date" type="date" required></div>
+        <div><label for="party_size">Guests</label><input id="party_size" name="party_size" type="number" min="1" max="50" value="2" required></div>
+      </div>
+      <label for="times">Preferred times, best first</label>
+      <input id="times" name="times" placeholder="21:30, 20:30" required>
+      <div class="row">
+        <div><label for="seating">Seating preference</label><input id="seating" name="seating" placeholder="table, bar"></div>
+        <div style="display:flex;align-items:end"><label class="check"><input type="checkbox" name="flexible_times" id="flexible_times"> Any other time that day</label></div>
+      </div>
+
+      <label for="name">Full name</label><input id="name" name="name" autocomplete="name" required>
+      <div class="row">
+        <div><label for="phone">Mobile</label><input id="phone" name="phone" autocomplete="tel" placeholder="+91 98…" required></div>
+        <div><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email"></div>
+      </div>
+      <label for="notes">Special requests</label><input id="notes" name="notes" placeholder="Counter seating, birthday">
+
+      <label for="split">Big groups</label>
+      <select id="split" name="split">
+        <option value="auto">Split into several bookings only if one booking can't seat everyone</option>
+        <option value="allow">Also split if single tables are sold out</option>
+        <option value="never">Never split</option>
+      </select>
+      <div class="row">
+        <div><label for="party_split">Force split (optional)</label><input id="party_split" name="party_split" placeholder="4, 2"></div>
+        <div><label for="extra_names">Names for extra bookings</label><input id="extra_names" name="extra_names" placeholder="Asha Rao, Vikram Shah"></div>
+      </div>
+      <div class="hint">Each split booking is a separate reservation and payment. All are held at the payment screen in their own tab before you pay.</div>
+
+      <label for="otp">OTP</label>
+      <select id="otp" name="otp">
+        <option value="terminal">I'll type it here when it arrives</option>
+        <option value="imessage">Read SMS on this Mac (iPhone Text Message Forwarding)</option>
+        <option value="webhook">Phone forwards SMS to a webhook</option>
+        <option value="imessage,webhook">Both: Mac Messages + webhook</option>
+      </select>
+
+      <label for="drop_mode">Start</label>
+      <select id="drop_mode" name="drop_mode">
+        <option value="">Now</option>
+        <option value="auto">At the restaurant's announced drop</option>
+        <option value="custom">At a specific time (IST)</option>
+      </select>
+      <input id="drop_time" name="drop_time" type="datetime-local" style="display:none;margin-top:8px">
+
+      <details>
+        <summary>Advanced</summary>
+        <div class="row3">
+          <div><label for="rounds">Retry rounds</label><input id="rounds" name="rounds" type="number" min="1" value="5"></div>
+          <div><label for="watch_minutes">Watch (min)</label><input id="watch_minutes" name="watch_minutes" type="number" min="0" value="0"></div>
+          <div></div>
+        </div>
+        <label class="check"><input type="checkbox" name="dry_run" id="dry_run"> Dry run: fill everything, don't send OTP / submit</label>
+        <label class="check"><input type="checkbox" name="no_proceed" id="no_proceed"> Stop at the filled checkout (don't open payment)</label>
+        <label class="check"><input type="checkbox" name="auto_confirm_free" id="auto_confirm_free"> Generic sites: auto-submit if no payment/OTP</label>
+        <div class="hint">Watch = after selling out, keep checking for cancellations.</div>
+      </details>
+
+      <div class="actions">
+        <button type="button" id="planBtn">Check plan</button>
+        <button type="submit" class="primary" id="goBtn">Start booking</button>
+        <button type="button" id="stopBtn" disabled>Stop</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="stack">
+    <div class="card handoff" id="handoff">
+      <h2>Your turn</h2>
+      <p id="handoffText"></p>
+      <form id="otpForm" class="otp-row" style="display:none">
+        <input id="otpCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{4,8}" placeholder="OTP" aria-label="OTP code">
+        <button type="submit" class="primary">Enter OTP</button>
+      </form>
+      <button class="primary" id="resumeBtn">Resume / I'm done</button>
+    </div>
+
+    <div class="card" id="cdCard" style="display:none">
+      <h2>Drop countdown</h2>
+      <div class="countdown" id="cd">--:--:--<small id="cdTarget"></small></div>
+    </div>
+
+    <div class="card" id="planCard" style="display:none">
+      <h2>Plan</h2>
+      <dl class="kv" id="planKv"></dl>
+      <div class="chips" id="planChips" style="margin-top:10px"></div>
+      <ul class="msgs" id="planMsgs"></ul>
+    </div>
+
+    <div class="card" id="resultCard" style="display:none"><h2>Result</h2><div class="result" id="result"></div></div>
+
+    <div class="card">
+      <h2>Live log</h2>
+      <div id="log" aria-live="polite"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const form = $('f');
+const FIELDS = ['google_url','date','party_size','times','seating','flexible_times','name','phone','email','notes',
+                'drop_mode','drop_time','rounds','watch_minutes','dry_run','no_proceed','auto_confirm_free',
+                'split','party_split','extra_names','otp'];
+
+function save() {
+  const s = {}; FIELDS.forEach(k => { const el = form.elements[k]; s[k] = el.type === 'checkbox' ? el.checked : el.value; });
+  localStorage.setItem('rm-form', JSON.stringify(s));
+}
+function restore(obj) {
+  Object.entries(obj || {}).forEach(([k, v]) => { const el = form.elements[k]; if (!el || v == null) return;
+    if (el.type === 'checkbox') el.checked = !!v; else el.value = v; });
+  $('drop_time').style.display = form.elements.drop_mode.value === 'custom' ? '' : 'none';
+}
+form.addEventListener('input', save);
+form.elements.drop_mode.addEventListener('change', e => { $('drop_time').style.display = e.target.value === 'custom' ? '' : 'none'; });
+
+async function loadDefaults() {
+  const saved = JSON.parse(localStorage.getItem('rm-form') || 'null');
+  if (saved) return restore(saved);
+  try {
+    const d = await (await fetch('/api/defaults')).json(); const g = d.guest_info || {};
+    restore({ google_url: d.google_url, date: d.date, party_size: d.party_size,
+              times: Array.isArray(d.times) ? d.times.join(', ') : d.times, seating: (d.seating || []).join?.(', ') ?? d.seating,
+              name: g.name, phone: g.phone, email: g.email, notes: g.special_requests });
+  } catch (_) {}
+}
+
+function payload() {
+  const v = k => form.elements[k].type === 'checkbox' ? form.elements[k].checked : form.elements[k].value.trim();
+  const mode = v('drop_mode');
+  return {
+    google_url: v('google_url'), date: v('date'), times: v('times'), party_size: +v('party_size'),
+    seating: v('seating'), flexible_times: v('flexible_times'),
+    guest_info: { name: v('name'), phone: v('phone'), email: v('email'), special_requests: v('notes'),
+                  extra_names: v('extra_names') },
+    split: v('split'), party_split: v('party_split'), otp: { sources: v('otp') },
+    drop_time: mode === 'auto' ? 'auto' : mode === 'custom' && v('drop_time') ? v('drop_time').replace('T', ' ') : null,
+    rounds: +v('rounds') || 5, watch_minutes: +v('watch_minutes') || 0,
+    dry_run: v('dry_run'), no_proceed: v('no_proceed'), auto_confirm_free: v('auto_confirm_free'),
+  };
+}
+
+async function post(url, body) {
+  const r = await fetch(url, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body || {}) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.detail || r.statusText);
+  return j;
+}
+
+$('planBtn').onclick = async () => {
+  $('planBtn').disabled = true;
+  try { renderPlan(await post('/api/plan', payload())); }
+  catch (e) { logLine({level: 'error', msg: e.message, ts: Date.now()/1000}); }
+  finally { $('planBtn').disabled = false; }
+};
+form.onsubmit = async e => {
+  e.preventDefault(); save();
+  try { await post('/api/book', payload()); setRunning(true); $('resultCard').style.display = 'none'; }
+  catch (err) { logLine({level: 'error', msg: err.message, ts: Date.now()/1000}); }
+};
+$('stopBtn').onclick = () => post('/api/stop');
+$('resumeBtn').onclick = () => post('/api/resume').catch(() => {});
+$('otpForm').onsubmit = async e => {
+  e.preventDefault();
+  const code = $('otpCode').value.replace(/\D/g, '');
+  if (!code) return;
+  try { await post('/api/otp', { code }); $('otpCode').value = ''; }
+  catch (err) { logLine({level: 'error', msg: err.message, ts: Date.now()/1000}); }
+};
+
+function setRunning(on) { $('goBtn').disabled = on; $('stopBtn').disabled = !on; }
+
+function renderPlan(p) {
+  $('planCard').style.display = '';
+  const r = p.restaurant || {};
+  const rows = [['Restaurant', r.name || '–'], ['Platform', p.platform || r.platform || '–'],
+                ['Booking page', r.booking_url || '–'],
+                ['Open now', p.is_open == null ? 'unknown' : p.is_open ? 'yes' : 'no'],
+                ['Next drop', p.suggested_drop ? new Date(p.suggested_drop).toLocaleString('en-IN', {timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit'}) + ' IST' : '–']];
+  $('planKv').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('');
+  $('planChips').innerHTML = (p.options || []).map((c, i) => `<span class="chip">${i + 1}. ${esc(c)}</span>`).join('');
+  const rem = p.details?.remaining || {};
+  const remLines = Object.entries(rem).map(([g, s]) => `Seats left · ${g}: ` + Object.entries(s).map(([t, n]) => `${t}=${n}`).join(', '));
+  $('planMsgs').innerHTML = [...(p.messages || []).map(m => `<li>${esc(m)}</li>`),
+                             ...remLines.map(m => `<li>${esc(m)}</li>`),
+                             ...(p.warnings || []).map(m => `<li class="w">${esc(m)}</li>`)].join('');
+}
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function logLine(e) {
+  const t = new Date(e.ts * 1000).toLocaleTimeString('en-GB');
+  const div = document.createElement('div');
+  div.className = 'l-' + (e.level || 'info');
+  div.innerHTML = `<span class="t">${t}</span> ${esc(e.msg)}`;
+  const log = $('log'); const stick = log.scrollTop + log.clientHeight >= log.scrollHeight - 30;
+  log.appendChild(div); if (stick) log.scrollTop = log.scrollHeight;
+}
+
+let cdTarget = null;
+setInterval(() => {
+  if (!cdTarget) return;
+  let ms = Math.max(0, cdTarget - Date.now());
+  const h = Math.floor(ms / 3.6e6), m = Math.floor(ms / 6e4) % 60, s = Math.floor(ms / 1000) % 60, d = Math.floor(ms / 100) % 10;
+  $('cd').firstChild.nodeValue = `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}.${d}`;
+}, 100);
+
+function handle(e) {
+  switch (e.type) {
+    case 'log': if (e.level !== 'debug') logLine(e); break;
+    case 'status': {
+      const el = $('status'); el.textContent = e.phase + (e.detail ? ' · ' + e.detail : '');
+      const idle = ['done', 'planned'].includes(e.phase);
+      el.className = 'pill' + (idle ? '' : ' live');
+      if (e.phase === 'done') setRunning(false);
+      break; }
+    case 'countdown':
+      $('cdCard').style.display = e.active ? '' : 'none';
+      cdTarget = e.active ? new Date(e.target).getTime() : null;
+      $('cdTarget').textContent = e.active ? 'until ' + new Date(e.target).toLocaleString('en-IN', {timeZone: 'Asia/Kolkata'}) + ' IST' : '';
+      break;
+    case 'handoff':
+      $('handoff').classList.toggle('on', !!e.active);
+      $('handoffText').textContent = e.prompt || '';
+      $('otpForm').style.display = e.active && e.kind === 'otp' ? '' : 'none';
+      if (e.active && e.kind === 'otp') $('otpCode').focus();
+      if (e.active && document.hidden && 'Notification' in window && Notification.permission === 'granted')
+        new Notification('Reservation agent: your turn', { body: e.prompt });
+      break;
+    case 'preflight': renderPlan(e); break;
+    case 'result': {
+      $('resultCard').style.display = ''; $('result').textContent = e.summary;
+      const good = ['confirmed', 'handed_off', 'dry_run_ok', 'partial'].includes(e.status);
+      $('status').className = 'pill ' + (good ? 'good' : 'bad'); setRunning(false); break; }
+  }
+}
+
+function connect() {
+  const es = new EventSource('/api/events');
+  es.onmessage = m => { try { handle(JSON.parse(m.data)); } catch (_) {} };
+}
+if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+loadDefaults(); connect();
+fetch('/api/state').then(r => r.json()).then(s => setRunning(!!s.running));
+</script>
+</body>
+</html>
